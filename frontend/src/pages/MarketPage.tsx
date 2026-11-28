@@ -35,13 +35,30 @@ export default function MarketPage() {
               <h3>{item.title}</h3>
               <span className={`badge badge-${item.status.toLowerCase()}`}>{STATUS_TEXT[item.status]}</span>
             </div>
+            {item.auction_type === "UNIFORM" && (
+              <p className="hint">同质多件 · 统一价专场（整数库存 {item.quantity} 件，单位底价 {item.reserve_price}）</p>
+            )}
             <p className="muted">{item.description}</p>
             <dl className="kv">
-              <div><dt>起价 / 增幅</dt><dd>{item.start_price} / {item.increment}</dd></div>
-              <div><dt>截止（虚拟时间）</dt><dd>{new Date(item.deadline).toLocaleString("zh-CN", { hour12: false })}</dd></div>
-              <div><dt>当前领先价</dt><dd><strong>{item.leading_price ?? "—"}</strong></dd></div>
-              <div><dt>领先人</dt><dd>{item.leader_name ?? "—"}（{item.active_bid_count} 份有效委托）</dd></div>
-              {item.status === "SETTLED" && (
+              {item.auction_type === "UNIFORM" ? (
+                <>
+                  <div><dt>库存 / 剩余</dt><dd>{item.quantity} / {item.remaining_quantity ?? item.quantity}</dd></div>
+                  <div><dt>单位底价</dt><dd>{item.reserve_price}</dd></div>
+                  <div><dt>截止（虚拟时间）</dt><dd>{new Date(item.deadline).toLocaleString("zh-CN", { hour12: false })}</dd></div>
+                  <div><dt>当前总需求 / 有效委托</dt><dd>{item.total_demand} 件 / {item.active_bid_count} 份</dd></div>
+                </>
+              ) : (
+                <>
+                  <div><dt>起价 / 增幅</dt><dd>{item.start_price} / {item.increment}</dd></div>
+                  <div><dt>截止（虚拟时间）</dt><dd>{new Date(item.deadline).toLocaleString("zh-CN", { hour12: false })}</dd></div>
+                  <div><dt>当前领先价</dt><dd><strong>{item.leading_price ?? "—"}</strong></dd></div>
+                  <div><dt>领先人</dt><dd>{item.leader_name ?? "—"}（{item.active_bid_count} 份有效委托）</dd></div>
+                </>
+              )}
+              {item.status === "SETTLED" && item.auction_type === "UNIFORM" && (
+                <div><dt>统一成交价 / 余货</dt><dd>{item.sale_price}（每件） · 余 {item.remaining_quantity}</dd></div>
+              )}
+              {item.status === "SETTLED" && item.auction_type === "CLASSIC" && (
                 <div><dt>成交价 / 得主</dt><dd>{item.sale_price} · {item.winner_name}</dd></div>
               )}
               {item.status === "UNSOLD" && <div><dt>结果</dt><dd>无有效委托，流拍</dd></div>}

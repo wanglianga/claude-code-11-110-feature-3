@@ -5,7 +5,15 @@ import type { ClockInfo, ItemInfo } from "../types";
 export default function HostConsolePage() {
   const [items, setItems] = useState<ItemInfo[]>([]);
   const [clock, setClock] = useState<ClockInfo | null>(null);
-  const [form, setForm] = useState({ title: "", description: "", start_price: 100, increment: 10, duration_seconds: 600 });
+  const [form, setForm] = useState({
+    title: "",
+    description: "",
+    auction_type: "CLASSIC" as "CLASSIC" | "UNIFORM",
+    start_price: 100,
+    increment: 10,
+    quantity: 10,
+    duration_seconds: 600,
+  });
   const [advanceSec, setAdvanceSec] = useState(60);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -31,7 +39,18 @@ export default function HostConsolePage() {
   };
 
   const create = guard(async () => {
-    await api.createItem({ ...form, idem_key: newIdemKey() });
+    const uniform = form.auction_type === "UNIFORM";
+    await api.createItem({
+      title: form.title,
+      description: form.description,
+      start_price: form.start_price,
+      // 统一价不使用固定增幅；经典单件必须传增幅
+      increment: uniform ? null : form.increment,
+      auction_type: form.auction_type,
+      quantity: uniform ? form.quantity : null,
+      duration_seconds: form.duration_seconds,
+      idem_key: newIdemKey(),
+    });
     setForm({ ...form, title: "", description: "" });
   });
 
@@ -59,29 +78,60 @@ export default function HostConsolePage() {
         <form className="host-form" onSubmit={(e) => { e.preventDefault(); void create(); }}>
           <label>标题 <input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required /></label>
           <label>描述 <input value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></label>
-          <label>起价 <input type="number" min={1} value={form.start_price}
-                              onChange={(e) => setForm({ ...form, start_price: Number(e.target.value) })} /></label>
-          <label>固定增幅 <input type="number" min={1} value={form.increment}
-                                  onChange={(e) => setForm({ ...form, increment: Number(e.target.value) })} /></label>
+          <label>类型
+            <select value={form.auction_type}
+                    onChange={(e) => setForm({ ...form, auction_type: e.target.value as "CLASSIC" | "UNIFORM" })}>
+              <option value="CLASSIC">单件增价竞拍</option>
+              <option value="UNIFORM">同质多件 · 统一价专场</option>
+            </select>
+          </label>
+          <label>{form.auction_type === "UNIFORM" ? "单位底价" : "起价"}
+            <input type="number" min={1} value={form.start_price}
+                   onChange={(e) => setForm({ ...form, start_price: Number(e.target.value) })} />
+          </label>
+          {form.auction_type === "CLASSIC" ? (
+            <label>固定增幅 <input type="number" min={1} value={form.increment}
+                                    onChange={(e) => setForm({ ...form, increment: Number(e.target.value) })} /></label>
+          ) : (
+            <label>整数库存 <input type="number" min={1} value={form.quantity}
+                                    onChange={(e) => setForm({ ...form, quantity: Number(e.target.value) })} /></label>
+          )}
           <label>持续秒数 <input type="number" min={1} value={form.duration_seconds}
                                   onChange={(e) => setForm({ ...form, duration_seconds: Number(e.target.value) })} /></label>
           <button className="btn btn-primary">创建拍品（幂等）</button>
         </form>
+        {form.auction_type === "UNIFORM" && (
+          <p className="hint">统一价专场：截止按单位限价降序、接受序号升序分配，末人可部分获配；需求覆盖库存按最后获配单位限价统一成交，不足则全配按底价并保留余货。</p>
+        )}
       </section>
 
       <section className="card">
-        <h3>拍品总览（主持人同样看不到他人限价）</h3>
+        <h3>拍品总览（主持人同样看不到他人未成交限价）</h3>
         <table className="table">
           <thead>
-            <tr><th>ID</th><th>标题</th><th>起价/增幅</th><th>截止(虚拟)</th><th>状态</th><th>版本</th><th>领先价</th><th>成交</th></tr>
+            <tr><th>ID</th><th>标题</th><th>类型</th><th>价格/库存</th><th>截止(虚拟)</th><th>状态</th><th>版本</th><th>成交</th></tr>
           </thead>
           <tbody>
             {items.map((i) => (
               <tr key={i.id}>
-                <td>{i.id}</td><td>{i.title}</td><td>{i.start_price}/{i.increment}</td>
+                <td>{i.id}</td>
+                <td>{i.title}</td>
+                <td>{i.auction_type === "UNIFORM" ? "统一价多件" : "单件增价"}</td>
+                <td>
+                  {i.auction_type === "UNIFORM"
+                    ? `底${i.reserve_price} · 库${i.quantity}/余${i.remaining_quantity ?? "—"} · 需${i.total_demand}`
+                    : `${i.start_price}/${i.increment}`}
+                </td>
                 <td>{new Date(i.deadline).toLocaleString("zh-CN", { hour12: false })}</td>
-                <td>{i.status}</td><td>v{i.version}</td><td>{i.leading_price ?? "—"}</td>
-                <td>{i.sale_price != null ? `${i.sale_price} → ${i.winner_name}` : "—"}</td>
+                <td>{i.status}</td>
+                <td>v{i.version}</td>
+                <td>
+                  {i.sale_price != null
+                    ? i.auction_type === "UNIFORM"
+                      ? `统一价 ${i.sale_price}（余 ${i.remaining_quantity}）`
+                      : `${i.sale_price} → ${i.winner_name}`
+                    : "—"}
+                </td>
               </tr>
             ))}
           </tbody>

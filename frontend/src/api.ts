@@ -1,10 +1,13 @@
 import type {
   BidInfo,
   ClockInfo,
+  DeliveryRow,
   FrozenRow,
   ItemInfo,
+  SettlementSnapshot,
   TokenInfo,
   TradeInfo,
+  UniformPreview,
   WalletInfo,
 } from "./types";
 
@@ -61,21 +64,31 @@ export const api = {
 
   items: () => request<ItemInfo[]>("GET", "/api/items"),
   item: (id: number) => request<ItemInfo>("GET", `/api/items/${id}`),
+  settlement: (id: number) =>
+    request<SettlementSnapshot>("GET", `/api/items/${id}/settlement`),
   createItem: (payload: {
     title: string;
     description: string;
     start_price: number;
-    increment: number;
+    increment?: number | null;
+    auction_type?: "CLASSIC" | "UNIFORM";
+    quantity?: number | null;
     duration_seconds: number;
     idem_key: string;
   }) => request<ItemInfo>("POST", "/api/items", payload),
   updateItem: (id: number, payload: Record<string, unknown>) =>
     request<ItemInfo>("PATCH", `/api/items/${id}`, payload),
 
-  placeBid: (item_id: number, max_price: number, expected_item_version: number | null) =>
+  placeBid: (
+    item_id: number,
+    max_price: number,
+    expected_item_version: number | null,
+    quantity?: number | null,
+  ) =>
     request<BidInfo>("POST", "/api/bids", {
       item_id,
       max_price,
+      quantity: quantity ?? null,
       idem_key: newIdemKey(),
       expected_item_version: expected_item_version,
     }),
@@ -86,6 +99,20 @@ export const api = {
       idem_key: newIdemKey(),
       expected_bid_version,
     }),
+  updateBid: (
+    bid_id: number,
+    expected_bid_version: number,
+    fields: { new_quantity?: number | null; new_limit_price?: number | null },
+  ) =>
+    request<BidInfo>("POST", "/api/bids/update", {
+      bid_id,
+      new_quantity: fields.new_quantity ?? null,
+      new_limit_price: fields.new_limit_price ?? null,
+      idem_key: newIdemKey(),
+      expected_bid_version,
+    }),
+  previewUniform: (item_id: number) =>
+    request<UniformPreview>("GET", `/api/bids/preview/${item_id}`),
   withdrawBid: (bid_id: number, expected_bid_version: number) =>
     request<BidInfo>("POST", "/api/bids/withdraw", {
       bid_id,
@@ -96,6 +123,8 @@ export const api = {
 
   wallet: () => request<WalletInfo>("GET", "/api/wallet"),
   frozen: () => request<FrozenRow[]>("GET", "/api/wallet/frozen"),
+  deliveries: () => request<DeliveryRow[]>("GET", "/api/wallet/deliveries"),
+  allDeliveries: () => request<DeliveryRow[]>("GET", "/api/wallet/all-deliveries"),
   myTrades: () => request<TradeInfo[]>("GET", "/api/wallet/trades"),
   allTrades: () => request<TradeInfo[]>("GET", "/api/wallet/all-trades"),
 };

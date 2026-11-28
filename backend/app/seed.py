@@ -58,5 +58,19 @@ def seed_all(db: Session) -> None:
             status="OPEN",
         )
     )
+    # 同质多件统一价专场：10 件同款纪念品、单位底价 50
+    db.add(
+        AuctionItem(
+            title="同款纪念徽章十连（统一价示例）",
+            description="同质多件统一价专场：整数库存 10，单位底价 50，截止按限价降序、接受序号升序统一清算",
+            start_price=50,
+            increment=1,  # 统一价不使用固定增幅，占位满足正整数约束
+            auction_type="UNIFORM",
+            quantity=10,
+            remaining_quantity=10,
+            deadline=now_v + timedelta(hours=2),
+            status="OPEN",
+        )
+    )
     db.commit()
-    logger.info("种子数据已写入：5 个账号、2 个示例拍品")
+    logger.info("种子数据已写入：5 个账号、2 个单件拍品、1 个统一价多件拍品")
